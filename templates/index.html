@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>مجابيد</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+<style>
+  :root {
+    --dark-blue: #0a0e1a;
+    --mid-blue: #0d1530;
+    --accent-blue: #1a3a6e;
+    --gold: #f0c040;
+    --gold2: #e8a020;
+    --white: #ffffff;
+    --red: #e84444;
+    --green: #44cc88;
+    --card-red: #d62828;
+    --card-black: #1a1a2e;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: var(--dark-blue);
+    color: var(--white);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ===== SCREENS ===== */
+  .screen { display: none; min-height: 100vh; padding: 20px; }
+  .screen.active { display: flex; flex-direction: column; }
+
+  /* ===== LOGO ===== */
+  .logo {
+    text-align: center;
+    padding: 40px 0 20px;
+  }
+  .logo h1 {
+    font-size: 3.5rem;
+    font-weight: 900;
+    background: linear-gradient(135deg, var(--gold), var(--gold2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: none;
+    letter-spacing: 4px;
+  }
+  .logo p { color: #88aadd; font-size: 0.9rem; margin-top: 6px; }
+
+  /* ===== FORM ELEMENTS ===== */
+  .form-group { margin-bottom: 16px; }
+  label { display: block; color: #aaccff; margin-bottom: 6px; font-size: 0.9rem; }
+  input[type=text], input[type=password] {
+    width: 100%; padding: 14px 16px;
+    background: var(--mid-blue);
+    border: 1.5px solid var(--accent-blue);
+    border-radius: var(--radius);
+    color: var(--white);
+    font-size: 1rem;
+    outline: none;
+    transition: border-color 0.2s;
+    font-family: inherit;
+  }
+  input:focus { border-color: var(--gold); }
+  input::placeholder { color: #446; }
+
+  /* ===== BUTTONS ===== */
+  .btn {
+    width: 100%; padding: 14px;
+    border: none; border-radius: var(--radius);
+    font-size: 1rem; font-weight: 700;
+    cursor: pointer; transition: all 0.2s;
+    font-family: inherit;
+    letter-spacing: 1px;
+  }
+  .btn-gold {
+    background: linear-gradient(135deg, var(--gold), var(--gold2));
+    color: #1a0800;
+  }
+  .btn-gold:active { transform: scale(0.97); }
+  .btn-outline {
+    background: transparent;
+    border: 1.5px solid var(--accent-blue);
+    color: #aaccff;
+    margin-top: 10px;
+  }
+  .btn-red { background: var(--red); color: white; }
+  .btn-green { background: var(--green); color: #002; }
+  .btn-sm {
+    width: auto; padding: 8px 16px;
+    font-size: 0.85rem;
+  }
+
+  /* ===== AVATAR PICKER ===== */
+  .avatar-section { text-align: center; margin-bottom: 24px; }
+  .avatar-preview {
+    width: 100px; height: 100px;
+    border-radius: 50%;
+    border: 3px solid var(--gold);
+    margin: 0 auto 12px;
+    background: var(--accent-blue);
+    overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 3rem;
+    cursor: pointer;
+  }
+  .avatar-preview img { width: 100%; height: 100%; object-fit: cover; }
+  .avatar-hint { color: #88aadd; font-size: 0.85rem; }
+
+  /* ===== SERVER LIST ===== */
+  .server-card {
+    background: var(--mid-blue);
+    border: 1.5px solid var(--accent-blue);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  .server-card:active { border-color: var(--gold); }
+  .server-name { font-weight: 700; font-size: 1rem; }
+  .server-info { color: #88aadd; font-size: 0.8rem; margin-top: 4px; }
+  .server-badge {
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+  .badge-wait { background: #1a4a2a; color: var(--green); }
+  .badge-play { background: #4a1a1a; color: var(--red); }
+
+  /* ===== LOBBY ===== */
+  .player-row {
+    display: flex; align-items: center;
+    background: var(--mid-blue);
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 8px;
+    gap: 12px;
+  }
+  .player-avatar-sm {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: var(--accent-blue);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.3rem;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .player-avatar-sm img { width: 100%; height: 100%; object-fit: cover; }
+  .player-info-row { flex: 1; }
+  .host-badge {
+    font-size: 0.7rem;
+    background: var(--gold);
+    color: #1a0800;
+    padding: 2px 8px;
+    border-radius: 10px;
+    margin-right: 6px;
+    font-weight: 700;
+  }
+
+  /* ===== GAME TABLE ===== */
+  #gameScreen {
+    background: radial-gradient(ellipse at center, #0d2a0d 0%, #051505 100%);
+    padding: 10px;
+    position: relative;
+  }
+  .game-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+    padding: 0 4px;
+  }
+  .turn-indicator {
+    background: var(--gold);
+    color: #1a0800;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 700;
+  }
+  .draw-count {
+    color: #88ff88;
+    font-size: 0.8rem;
+  }
+
+  /* Field */
+  .field-area {
+    background: rgba(0,60,0,0.4);
+    border: 2px solid #2a5a2a;
+    border-radius: 16px;
+    padding: 12px;
+    margin-bottom: 8px;
+    min-height: 130px;
+  }
+  .field-label {
+    color: #88ff88;
+    font-size: 0.75rem;
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+  .cards-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  /* Cards */
+  .card {
+    width: 60px; height: 88px;
+    border-radius: 8px;
+    background: white;
+    border: 2px solid #ddd;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.15s, box-shadow 0.15s;
+    flex-shrink: 0;
+    user-select: none;
+  }
+  .card:active { transform: scale(0.94); }
+  .card.selected {
+    transform: translateY(-12px);
+    box-shadow: 0 8px 20px rgba(240,192,64,0.7);
+    border-color: var(--gold);
+  }
+  .card.field-selected {
+    box-shadow: 0 0 14px rgba(68,204,136,0.8);
+    border-color: var(--green);
+  }
+  .card-rank {
+    font-size: 1.2rem;
+    font-weight: 900;
+    line-height: 1;
+  }
+  .card-suit { font-size: 1rem; line-height: 1; }
+  .card.red .card-rank, .card.red .card-suit { color: var(--card-red); }
+  .card.black .card-rank, .card.black .card-suit { color: var(--card-black); }
+  .card.joker { background: linear-gradient(135deg, #1a0040, #400060); }
+  .card.joker .card-rank { color: var(--gold); font-size: 1rem; }
+  .card.joker .card-suit { color: #ff88ff; }
+  .card-back {
+    background: linear-gradient(135deg, #1a2a6e, #0a1240);
+    border: 2px solid #3a4a8e;
+  }
+
+  /* Players around table */
+  .opponents-row {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+  }
+  .opponent-box {
+    background: rgba(10,20,50,0.8);
+    border: 1.5px solid var(--accent-blue);
+    border-radius: 10px;
+    padding: 8px 10px;
+    text-align: center;
+    min-width: 70px;
+    transition: border-color 0.3s;
+  }
+  .opponent-box.current-turn { border-color: var(--gold); }
+  .opponent-name { font-size: 0.7rem; color: #aaccff; margin-top: 4px; }
+  .opponent-count { font-size: 1rem; font-weight: 700; color: var(--gold); }
+  .opponent-avatar {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: var(--accent-blue);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem;
+    margin: 0 auto;
+    overflow: hidden;
+  }
+  .opponent-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+  /* My hand */
+  .my-hand-area {
+    background: rgba(0,0,60,0.4);
+    border: 2px solid var(--accent-blue);
+    border-radius: 16px;
+    padding: 12px;
+    margin-top: 8px;
+  }
+  .hand-label {
+    color: #aaccff;
+    font-size: 0.75rem;
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+  .hand-scroll {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .hand-scroll::-webkit-scrollbar { height: 4px; }
+  .hand-scroll::-webkit-scrollbar-thumb { background: var(--accent-blue); border-radius: 2px; }
+
+  /* Bank area */
+  .bank-area {
+    margin-top: 8px;
+    background: rgba(40,20,0,0.4);
+    border: 1.5px solid #6a4a00;
+    border-radius: 12px;
+    padding: 10px;
+  }
+  .bank-label { color: var(--gold); font-size: 0.75rem; margin-bottom: 6px; }
+  .bank-mini { display: flex; gap: 4px; flex-wrap: wrap; }
+  .bank-card-mini {
+    width: 30px; height: 44px;
+    border-radius: 4px;
+    background: white;
+    border: 1px solid #aaa;
+    font-size: 0.6rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  /* Action bar */
+  .action-bar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: var(--dark-blue);
+    border-top: 1.5px solid var(--accent-blue);
+    padding: 12px 16px;
+    display: flex;
+    gap: 10px;
+    z-index: 100;
+  }
+  .action-bar .btn { flex: 1; padding: 12px; font-size: 0.9rem; }
+
+  /* Score screen */
+  .score-card {
+    background: var(--mid-blue);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 12px;
+    border: 1.5px solid var(--accent-blue);
+  }
+  .score-rank {
+    font-size: 2rem;
+    text-align: center;
+    margin-bottom: 4px;
+  }
+  .gold-medal { color: #ffd700; }
+  .silver-medal { color: #c0c0c0; }
+  .bronze-medal { color: #cd7f32; }
+  .score-name { font-size: 1.1rem; font-weight: 700; text-align: center; }
+  .score-pts { font-size: 1.8rem; font-weight: 900; color: var(--gold); text-align: center; }
+  .score-breakdown {
+    display: flex;
+    justify-content: space-around;
+    margin-top: 10px;
+    font-size: 0.8rem;
+    color: #88aadd;
+  }
+
+  /* Toast */
+  #toast {
+    position: fixed;
+    top: 20px; left: 50%; transform: translateX(-50%);
+    background: rgba(10,20,50,0.95);
+    border: 1.5px solid var(--gold);
+    color: var(--gold);
+    padding: 10px 20px;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    z-index: 9999;
+    display: none;
+    text-align: center;
+    max-width: 90%;
+  }
+
+  /* Claim popup */
+  #claimPopup {
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    background: var(--mid-blue);
+    border: 2px solid var(--gold);
+    border-radius: var(--radius);
+    padding: 20px;
+    z-index: 500;
+    width: 90%;
+    max-width: 340px;
+    display: none;
+    text-align: center;
+  }
+  #claimPopup h3 { color: var(--gold); margin-bottom: 12px; }
+  #overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 400;
+    display: none;
+  }
+
+  /* Scrollable server list */
+  .server-list { flex: 1; overflow-y: auto; margin: 12px 0; }
+
+  /* Utility */
+  .text-center { text-align: center; }
+  .mt-8 { margin-top: 8px; }
+  .mt-16 { margin-top: 16px; }
+  .section-title {
+    color: var(--gold);
+    font-size: 0.85rem;
+    font-weight: 700;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--accent-blue);
+    padding-bottom: 8px;
+  }
+  .empty-hint { color: #446; text-align: center; padding: 30px 0; font-size: 0.9rem; }
+  .info-box {
+    background: var(--mid-blue);
+    border-radius: 10px;
+    padding: 10px 14px;
+    color: #88aadd;
+    font-size: 0.8rem;
+    margin-bottom: 12px;
+  }
+  .spinner {
+    display: inline-block;
+    width: 20px; height: 20px;
+    border: 2px solid #446;
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    vertical-align: middle;
+    margin-left: 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Challenge timer */
+  .challenge-timer {
+    font-size: 2rem;
+    font-weight: 900;
+    color: var(--red);
+    animation: pulse 0.5s infinite alternate;
+  }
+  @keyframes pulse { from { opacity: 1; } to { opacity: 0.5; } }
+
+  /* Mobile safe bottom */
+  .safe-bottom { height: 70px; }
+</style>
+</head>
+<body>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- OVERLAY -->
+<div id="overlay"></div>
+
+<!-- CLAIM POPUP -->
+<div id="claimPopup">
+  <h3 id="claimTitle">طلب ورقة!</h3>
+  <div id="claimInfo" style="margin-bottom:16px;color:#aaccff;font-size:0.9rem;"></div>
+  <div id="claimCountdown" class="challenge-timer"></div>
+  <div style="margin-top:14px;display:flex;gap:10px;">
+    <button class="btn btn-gold" onclick="challengeClaim()">عارض! 🃏</button>
+    <button class="btn btn-outline" onclick="skipChallenge()">تجاهل</button>
+  </div>
+</div>
+
+<!-- ========= SCREEN 1: REGISTER ========= -->
+<div id="registerScreen" class="screen active">
+  <div class="logo">
+    <h1>مجابيد</h1>
+    <p>لعبة الورق الخليجية</p>
+  </div>
+
+  <div class="avatar-section">
+    <div class="avatar-preview" id="avatarPreview" onclick="pickAvatar()">
+      🎴
+    </div>
+    <div class="avatar-hint">اضغط لاختيار صورة</div>
+    <input type="file" id="avatarInput" accept="image/*" style="display:none" onchange="handleAvatar(event)">
+  </div>
+
+  <div class="form-group">
+    <label>اسمك في اللعبة</label>
+    <input type="text" id="regName" placeholder="أدخل اسمك..." maxlength="20">
+  </div>
+
+  <button class="btn btn-gold" onclick="register()">إنشاء حساب والمتابعة ←</button>
+</div>
+
+<!-- ========= SCREEN 2: SERVERS ========= -->
+<div id="serversScreen" class="screen">
+  <div class="logo" style="padding:20px 0 10px;">
+    <h1 style="font-size:2rem;">مجابيد</h1>
+  </div>
+
+  <!-- User info bar -->
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;background:var(--mid-blue);padding:10px 14px;border-radius:12px;">
+    <div class="player-avatar-sm" id="myAvatarSmall">🎴</div>
+    <div>
+      <div id="myNameDisplay" style="font-weight:700;"></div>
+      <div style="color:#88aadd;font-size:0.75rem;">مرحباً بك!</div>
+    </div>
+  </div>
+
+  <div class="section-title">قائمة الخوادم</div>
+
+  <div class="server-list" id="serverList">
+    <div class="empty-hint">لا يوجد خوادم حالياً...<br>أنشئ خادماً جديداً!</div>
+  </div>
+
+  <button class="btn btn-outline" onclick="refreshServers()" style="margin-bottom:10px;">
+    🔄 تحديث القائمة
+  </button>
+
+  <div class="section-title" style="margin-top:8px;">إنشاء خادم جديد</div>
+  <div class="form-group">
+    <label>اسم الخادم</label>
+    <input type="text" id="serverName" placeholder="مثال: غرفة الأبطال" maxlength="30">
+  </div>
+  <div class="form-group">
+    <label>كلمة المرور (اختياري)</label>
+    <input type="password" id="serverPass" placeholder="اتركها فارغة للعام">
+  </div>
+  <button class="btn btn-gold" onclick="createServer()">إنشاء خادم ✨</button>
+</div>
+
+<!-- ========= SCREEN 3: LOBBY ========= -->
+<div id="lobbyScreen" class="screen">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;">
+    <button onclick="leaveLobby()" style="background:none;border:none;color:#aaccff;font-size:1.5rem;cursor:pointer;">←</button>
+    <h2 id="lobbyServerName" style="font-size:1.2rem;color:var(--gold);"></h2>
+  </div>
+
+  <div class="info-box">
+    رمز الخادم: <strong id="lobbyCode" style="color:var(--gold);letter-spacing:3px;"></strong><br>
+    شارك الرمز مع أصدقائك للانضمام
+  </div>
+
+  <div class="section-title">اللاعبون (<span id="playerCount">0</span>/8)</div>
+  <div id="playersInLobby"></div>
+
+  <div id="hostControls" style="display:none;margin-top:16px;">
+    <button class="btn btn-gold" onclick="startGame()">🎮 بدء اللعبة</button>
+    <div style="color:#88aadd;font-size:0.8rem;margin-top:8px;text-align:center;">يجب أن يكون لاعبان على الأقل</div>
+  </div>
+
+  <div id="waitingMsg" style="display:none;text-align:center;padding:20px 0;color:#88aadd;">
+    في انتظار بدء المضيف للعبة... <span class="spinner"></span>
+  </div>
+</div>
+
+<!-- ========= SCREEN 4: JOIN SERVER ========= -->
+<div id="joinScreen" class="screen">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:24px;">
+    <button onclick="showScreen('serversScreen')" style="background:none;border:none;color:#aaccff;font-size:1.5rem;cursor:pointer;">←</button>
+    <h2 id="joinServerTitle" style="color:var(--gold);"></h2>
+  </div>
+
+  <div id="joinPassSection" class="form-group">
+    <label>كلمة المرور</label>
+    <input type="password" id="joinPass" placeholder="أدخل كلمة المرور...">
+  </div>
+
+  <button class="btn btn-gold" onclick="confirmJoin()">دخول الخادم →</button>
+  <button class="btn btn-outline" onclick="showScreen('serversScreen')">إلغاء</button>
+</div>
+
+<!-- ========= SCREEN 5: GAME ========= -->
+<div id="gameScreen" class="screen">
+  <div class="game-header">
+    <div class="turn-indicator" id="turnLabel">دور: ...</div>
+    <div class="draw-count" id="drawCount">📦 بقي: 0</div>
+  </div>
+
+  <!-- Opponents -->
+  <div class="opponents-row" id="opponentsRow"></div>
+
+  <!-- Field -->
+  <div class="field-area">
+    <div class="field-label">🃏 الميدان (7 أوراق)</div>
+    <div class="cards-row" id="fieldCards"></div>
+  </div>
+
+  <!-- My bank -->
+  <div class="bank-area">
+    <div class="bank-label">🏦 بنكك (<span id="myBankCount">0</span> ورقة)</div>
+    <div class="bank-mini" id="myBankMini"></div>
+  </div>
+
+  <!-- My hand -->
+  <div class="my-hand-area">
+    <div class="hand-label">🤚 يدك (<span id="myHandCount">0</span> ورقة)</div>
+    <div class="hand-scroll" id="myHandCards"></div>
+  </div>
+
+  <div class="safe-bottom"></div>
+
+  <!-- Action bar -->
+  <div class="action-bar">
+    <button class="btn btn-gold" id="claimBtn" onclick="claimSelected()" disabled>
+      هات! 👊
+    </button>
+    <button class="btn btn-outline btn-sm" onclick="burySelected()">
+      ادفن 🪦
+    </button>
+  </div>
+</div>
+
+<!-- ========= SCREEN 6: SCORES ========= -->
+<div id="scoresScreen" class="screen">
+  <div class="logo" style="padding:20px 0 10px;">
+    <h1 style="font-size:2rem;">النتائج 🏆</h1>
+  </div>
+  <div id="scoresList"></div>
+  <div style="margin-top:20px;display:flex;gap:10px;">
+    <button class="btn btn-gold" onclick="playAgain()">إعادة اللعب 🔄</button>
+    <button class="btn btn-outline" onclick="exitGame()">خروج 🚪</button>
+  </div>
+</div>
+
+<script>
+// ===================================================
+// APP STATE
+// ===================================================
+let currentUserId = localStorage.getItem('majabeed_user_id') || null;
+let currentUserData = JSON.parse(localStorage.getItem('majabeed_user') || 'null');
+let selectedServerId = null;
+let selectedServerData = null;
+let currentServerIdGame = null;
+let isHost = false;
+
+// Game state
+let myHand = [];
+let fieldCards = [];
+let myBank = [];
+let selectedHandCard = null;
+let selectedFieldCard = null;
+let currentTurn = null;
+let myPlayerId = null;
+let players = [];
+let playerNames = {};
+let handsCount = {};
+let pendingClaim = null;
+let claimTimer = null;
+
+// Socket
+const socket = io();
+
+// ===================================================
+// SCREEN MANAGEMENT
+// ===================================================
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+// ===================================================
+// TOAST
+// ===================================================
+function showToast(msg, duration=3000) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', duration);
+}
+
+// ===================================================
+// INIT - Check saved session
+// ===================================================
+window.addEventListener('DOMContentLoaded', () => {
+  if (currentUserId && currentUserData) {
+    // Auto-login
+    document.getElementById('myNameDisplay').textContent = currentUserData.name;
+    const avatarSmall = document.getElementById('myAvatarSmall');
+    if (currentUserData.avatar) {
+      avatarSmall.innerHTML = `<img src="${currentUserData.avatar}">`;
+    }
+    showScreen('serversScreen');
+    loadServers();
+    socket.emit('join_personal_room', {user_id: currentUserId});
+  }
+});
+
+// ===================================================
+// REGISTRATION
+// ===================================================
+let avatarData = '';
+
+function pickAvatar() {
+  document.getElementById('avatarInput').click();
+}
+
+function handleAvatar(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    avatarData = ev.target.result;
+    const preview = document.getElementById('avatarPreview');
+    preview.innerHTML = `<img src="${avatarData}">`;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function register() {
+  const name = document.getElementById('regName').value.trim();
+  if (!name) { showToast('❌ أدخل اسمك أولاً'); return; }
+
+  try {
+    const res = await fetch('/api/register', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({name, avatar: avatarData})
+    });
+    const data = await res.json();
+    if (data.user_id) {
+      currentUserId = data.user_id;
+      currentUserData = {name, avatar: avatarData};
+      localStorage.setItem('majabeed_user_id', currentUserId);
+      localStorage.setItem('majabeed_user', JSON.stringify(currentUserData));
+
+      document.getElementById('myNameDisplay').textContent = name;
+      const avatarSmall = document.getElementById('myAvatarSmall');
+      if (avatarData) avatarSmall.innerHTML = `<img src="${avatarData}">`;
+
+      socket.emit('join_personal_room', {user_id: currentUserId});
+      showScreen('serversScreen');
+      loadServers();
+    }
+  } catch(e) {
+    showToast('❌ خطأ في الاتصال');
+  }
+}
+
+// ===================================================
+// SERVERS
+// ===================================================
+async function loadServers() {
+  try {
+    const res = await fetch('/api/servers');
+    const servers = await res.json();
+    renderServers(servers);
+  } catch(e) {}
+}
+
+function refreshServers() { loadServers(); showToast('🔄 تم التحديث'); }
+
+function renderServers(servers) {
+  const list = document.getElementById('serverList');
+  if (!servers.length) {
+    list.innerHTML = '<div class="empty-hint">لا يوجد خوادم حالياً...<br>أنشئ خادماً جديداً!</div>';
+    return;
+  }
+  list.innerHTML = servers.map(s => `
+    <div class="server-card" onclick="selectServer('${s.id}','${escHtml(s.name)}',${s.has_password},'${s.status}')">
+      <div>
+        <div class="server-name">${escHtml(s.name)}</div>
+        <div class="server-info">👥 ${s.players}/8 لاعبين ${s.has_password ? '🔒' : '🔓'}</div>
+      </div>
+      <span class="server-badge ${s.status==='waiting'?'badge-wait':'badge-play'}">
+        ${s.status==='waiting'?'انتظار':'جاري'}
+      </span>
+    </div>
+  `).join('');
+}
+
+function escHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+async function createServer() {
+  const name = document.getElementById('serverName').value.trim();
+  const password = document.getElementById('serverPass').value;
+  if (!name) { showToast('❌ أدخل اسم الخادم'); return; }
+
+  try {
+    const res = await fetch('/api/servers/create', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({name, password, user_id: currentUserId})
+    });
+    const data = await res.json();
+    if (data.server_id) {
+      selectedServerId = data.server_id;
+      isHost = true;
+      enterLobby(data.server_id, name);
+    }
+  } catch(e) {
+    showToast('❌ خطأ في إنشاء الخادم');
+  }
+}
+
+function selectServer(id, name, hasPass, status) {
+  if (status === 'playing') { showToast('❌ اللعبة جارية بالفعل'); return; }
+  selectedServerId = id;
+  document.getElementById('joinServerTitle').textContent = name;
+  document.getElementById('joinPassSection').style.display = hasPass ? 'block' : 'none';
+  document.getElementById('joinPass').value = '';
+  showScreen('joinScreen');
+}
+
+async function confirmJoin() {
+  const password = document.getElementById('joinPass').value;
+  try {
+    const res = await fetch('/api/servers/join', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({server_id: selectedServerId, password, user_id: currentUserId})
+    });
+    const data = await res.json();
+    if (data.success) {
+      isHost = false;
+      const serverName = document.getElementById('joinServerTitle').textContent;
+      enterLobby(selectedServerId, serverName);
+    } else {
+      showToast(data.error || '❌ خطأ في الدخول');
+    }
+  } catch(e) {
+    showToast('❌ خطأ في الاتصال');
+  }
+}
+
+// ===================================================
+// LOBBY
+// ===================================================
+function enterLobby(serverId, serverName) {
+  currentServerIdGame = serverId;
+  document.getElementById('lobbyServerName').textContent = serverName;
+  document.getElementById('lobbyCode').textContent = serverId;
+  document.getElementById('hostControls').style.display = isHost ? 'block' : 'none';
+  document.getElementById('waitingMsg').style.display = isHost ? 'none' : 'block';
+  showScreen('lobbyScreen');
+
+  socket.emit('join_server_room', {server_id: serverId, user_id: currentUserId});
+}
+
+function leaveLobby() {
+  currentServerIdGame = null;
+  showScreen('serversScreen');
+  loadServers();
+}
+
+function kickPlayer(targetId) {
+  socket.emit('kick_player', {
+    server_id: currentServerIdGame,
+    host_id: currentUserId,
+    target_id: targetId
+  });
+}
+
+function startGame() {
+  if (!currentServerIdGame) return;
+  socket.emit('start_game', {server_id: currentServerIdGame, host_id: currentUserId});
+}
+
+// ===================================================
+// SOCKET: LOBBY EVENTS
+// ===================================================
+socket.on('players_update', (data) => {
+  const players = data.players;
+  const hostId = data.host_id;
+
+  document.getElementById('playerCount').textContent = players.length;
+
+  const container = document.getElementById('playersInLobby');
+  container.innerHTML = players.map(p => `
+    <div class="player-row">
+      <div class="player-avatar-sm">
+        ${p.avatar ? `<img src="${p.avatar}">` : '🎴'}
+      </div>
+      <div class="player-info-row">
+        ${p.id === hostId ? '<span class="host-badge">مضيف</span>' : ''}
+        <span>${escHtml(p.name)}</span>
+      </div>
+      ${isHost && p.id !== currentUserId ?
+        `<button class="btn btn-red btn-sm" onclick="kickPlayer('${p.id}')">طرد</button>` : ''}
+    </div>
+  `).join('');
+});
+
+socket.on('kicked', (data) => {
+  if (data.user_id === currentUserId) {
+    showToast('❌ تم طردك من الخادم');
+    showScreen('serversScreen');
+  }
+});
+
+// ===================================================
+// SOCKET: GAME STARTED
+// ===================================================
+socket.on('game_started', (data) => {
+  myHand = data.your_hand;
+  fieldCards = data.field;
+  myBank = [];
+  selectedHandCard = null;
+  selectedFieldCard = null;
+  currentTurn = data.current_turn;
+  myPlayerId = data.your_id;
+  players = data.players;
+  playerNames = data.player_names;
+  handsCount = {};
+  players.forEach(p => handsCount[p] = 7);
+
+  showScreen('gameScreen');
+  renderGame();
+  showToast('🎮 بدأت اللعبة!');
+});
+
+socket.on('game_started_broadcast', (data) => {
+  // Non-player update (already handled via game_started for players)
+});
+
+// ===================================================
+// GAME RENDER
+// ===================================================
+function renderGame() {
+  // Turn
+  const myTurn = currentTurn === myPlayerId || currentTurn === currentUserId;
+  const turnName = playerNames[currentTurn] || currentTurn;
+  document.getElementById('turnLabel').textContent = myTurn ? '🟢 دورك!' : `دور: ${turnName}`;
+  document.getElementById('turnLabel').style.background = myTurn ? 'var(--green)' : 'var(--gold)';
+
+  // Claim button
+  document.getElementById('claimBtn').disabled = !myTurn;
+
+  // Opponents
+  renderOpponents();
+
+  // Field
+  renderField();
+
+  // My hand
+  renderHand();
+
+  // My bank
+  renderMyBank();
+}
+
+function renderOpponents() {
+  const row = document.getElementById('opponentsRow');
+  const myId = myPlayerId || currentUserId;
+  row.innerHTML = players.filter(p => p !== myId).map(p => {
+    const isCurrent = p === currentTurn;
+    const avatar = '🎴'; // We'd need to pass avatars in game data
+    return `
+      <div class="opponent-box ${isCurrent ? 'current-turn' : ''}">
+        <div class="opponent-avatar">${avatar}</div>
+        <div class="opponent-count">${handsCount[p] || 0}</div>
+        <div class="opponent-name">${escHtml(playerNames[p] || p)}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderField() {
+  const row = document.getElementById('fieldCards');
+  row.innerHTML = fieldCards.map(c => buildCard(c, 'field')).join('');
+
+  // Add click handlers
+  row.querySelectorAll('.card').forEach((el, i) => {
+    el.addEventListener('click', () => selectFieldCard(fieldCards[i]));
+  });
+}
+
+function renderHand() {
+  const row = document.getElementById('myHandCards');
+  document.getElementById('myHandCount').textContent = myHand.length;
+  row.innerHTML = myHand.map(c => buildCard(c, 'hand')).join('');
+
+  row.querySelectorAll('.card').forEach((el, i) => {
+    el.addEventListener('click', () => selectHandCard(myHand[i]));
+  });
+}
+
+function renderMyBank() {
+  const mini = document.getElementById('myBankMini');
+  document.getElementById('myBankCount').textContent = myBank.length;
+  mini.innerHTML = myBank.slice(-10).map(c => {
+    const isRed = ['♥','♦'].includes(c.suit);
+    return `<div class="bank-card-mini" style="color:${isRed?'red':'#111'}">
+      <span>${c.rank}</span><span>${c.suit}</span>
+    </div>`;
+  }).join('');
+}
+
+function buildCard(card, context) {
+  if (card.rank === 'JOKER') {
+    const sel = context === 'hand' && selectedHandCard?.id === card.id ? 'selected' :
+                context === 'field' && selectedFieldCard?.id === card.id ? 'field-selected' : '';
+    return `<div class="card joker ${sel}" data-id="${card.id}">
+      <div class="card-rank">🃏</div>
+      <div class="card-suit">جوكر</div>
+    </div>`;
+  }
+
+  const isRed = ['♥','♦'].includes(card.suit);
+  const colorClass = isRed ? 'red' : 'black';
+  const isSelHand = context === 'hand' && selectedHandCard?.id === card.id;
+  const isSelField = context === 'field' && selectedFieldCard?.id === card.id;
+  const selClass = isSelHand ? 'selected' : isSelField ? 'field-selected' : '';
+
+  return `<div class="card ${colorClass} ${selClass}" data-id="${card.id}">
+    <div class="card-rank">${card.rank}</div>
+    <div class="card-suit">${card.suit}</div>
+  </div>`;
+}
+
+function selectHandCard(card) {
+  if (selectedHandCard?.id === card.id) {
+    selectedHandCard = null;
+  } else {
+    selectedHandCard = card;
+  }
+  renderHand();
+  renderField();
+}
+
+function selectFieldCard(card) {
+  if (selectedFieldCard?.id === card.id) {
+    selectedFieldCard = null;
+  } else {
+    selectedFieldCard = card;
+  }
+  renderField();
+  renderHand();
+}
+
+// ===================================================
+// GAME ACTIONS
+// ===================================================
+function claimSelected() {
+  if (!selectedHandCard || !selectedFieldCard) {
+    showToast('❗ اختر ورقة من يدك وورقة من الميدان');
+    return;
+  }
+
+  socket.emit('claim_card', {
+    server_id: currentServerIdGame,
+    user_id: myPlayerId || currentUserId,
+    hand_card: selectedHandCard.id,
+    field_card: selectedFieldCard.id
+  });
+}
+
+function burySelected() {
+  if (!selectedFieldCard) {
+    showToast('❗ اختر ورقة من الميدان للدفن');
+    return;
+  }
+
+  socket.emit('bury_cards', {
+    server_id: currentServerIdGame,
+    user_id: myPlayerId || currentUserId,
+    card_ids: [selectedFieldCard.id]
+  });
+
+  selectedFieldCard = null;
+}
+
+// ===================================================
+// SOCKET: GAME EVENTS
+// ===================================================
+socket.on('claim_announced', (data) => {
+  pendingClaim = data;
+  const myId = myPlayerId || currentUserId;
+  const isClaimant = data.player_id === myId;
+
+  // Check if I have matching card
+  const matchingCard = myHand.find(c =>
+    c.rank === data.hand_card.rank || c.rank === 'JOKER'
+  );
+
+  if (!isClaimant && matchingCard) {
+    // Show challenge popup
+    showChallengePopup(data, matchingCard);
+  } else if (isClaimant) {
+    showToast(`⏳ انتظر ردود الآخرين...`);
+    // Auto-resolve after 3s
+    setTimeout(() => {
+      socket.emit('resolve_claim', {
+        server_id: currentServerIdGame,
+        user_id: myId
+      });
+    }, 3000);
+  } else {
+    showToast(`${data.player_name} طلب ورقة...`);
+  }
+});
+
+let challengeMatchCard = null;
+let challengeTimeout = null;
+
+function showChallengePopup(claimData, matchCard) {
+  challengeMatchCard = matchCard;
+
+  document.getElementById('claimTitle').textContent = `${claimData.player_name} طلب ${claimData.field_card.rank}!`;
+  document.getElementById('claimInfo').textContent =
+    `عندك ${matchCard.rank}${matchCard.suit} - هل تعارضه؟`;
+
+  let secs = 3;
+  document.getElementById('claimCountdown').textContent = secs;
+
+  document.getElementById('overlay').style.display = 'block';
+  document.getElementById('claimPopup').style.display = 'block';
+
+  challengeTimeout = setInterval(() => {
+    secs--;
+    document.getElementById('claimCountdown').textContent = secs;
+    if (secs <= 0) {
+      clearInterval(challengeTimeout);
+      skipChallenge();
+    }
+  }, 1000);
+}
+
+function challengeClaim() {
+  clearInterval(challengeTimeout);
+  closeClaimPopup();
+
+  if (!challengeMatchCard) return;
+
+  socket.emit('challenge_claim', {
+    server_id: currentServerIdGame,
+    user_id: myPlayerId || currentUserId,
+    card: challengeMatchCard.id
+  });
+
+  showToast('🤜 عارضت!');
+}
+
+function skipChallenge() {
+  clearInterval(challengeTimeout);
+  closeClaimPopup();
+}
+
+function closeClaimPopup() {
+  document.getElementById('overlay').style.display = 'none';
+  document.getElementById('claimPopup').style.display = 'none';
+  challengeMatchCard = null;
+}
+
+socket.on('challenge_announced', (data) => {
+  showToast(`${data.player_name} عارض!`);
+});
+
+socket.on('claim_resolved', (data) => {
+  const myId = myPlayerId || currentUserId;
+  const winnerName = data.winner_name;
+
+  // Update field
+  fieldCards = data.field;
+
+  // Update hand counts
+  handsCount = data.hands_count;
+
+  // Update current turn
+  currentTurn = data.next_turn;
+
+  if (data.winner === myId) {
+    showToast(`🏆 حصلت على الأوراق! بنكك: ${data.banks[myId]}`);
+  } else {
+    showToast(`${winnerName} فاز بالأوراق`);
+  }
+
+  selectedHandCard = null;
+  selectedFieldCard = null;
+  renderGame();
+});
+
+socket.on('your_hand', (data) => {
+  myHand = data.hand;
+  renderHand();
+});
+
+socket.on('cards_buried', (data) => {
+  fieldCards = data.field;
+  renderField();
+  showToast('🪦 تم الدفن');
+});
+
+socket.on('error', (data) => {
+  showToast(`❌ ${data.msg}`);
+});
+
+// ===================================================
+// SOCKET: GAME END
+// ===================================================
+socket.on('game_ended', (data) => {
+  renderScores(data);
+  showScreen('scoresScreen');
+});
+
+function renderScores(data) {
+  const medals = ['🥇','🥈','🥉'];
+  const medalClasses = ['gold-medal','silver-medal','bronze-medal'];
+
+  const list = document.getElementById('scoresList');
+  list.innerHTML = data.ranking.map((pid, i) => {
+    const score = data.scores[pid];
+    const name = data.player_names[pid] || pid;
+    const details = data.bank_details[pid];
+
+    return `
+      <div class="score-card">
+        <div class="score-rank ${medalClasses[i] || ''}">
+          ${medals[i] || `#${i+1}`}
+        </div>
+        <div class="score-name">${escHtml(name)}</div>
+        <div class="score-pts">${score} نقطة</div>
+        ${details ? `
+        <div class="score-breakdown">
+          <span>📦 بدون نقاط: ${details.no_points.length}</span>
+          <span>⭐ بنقاط: ${details.with_points.length}</span>
+        </div>` : ''}
+      </div>
+    `;
+  }).join('');
+}
+
+function playAgain() {
+  if (currentServerIdGame) {
+    enterLobby(currentServerIdGame, 'الخادم');
+  } else {
+    showScreen('serversScreen');
+  }
+}
+
+function exitGame() {
+  currentServerIdGame = null;
+  showScreen('serversScreen');
+  loadServers();
+}
+
+// ===================================================
+// AUTO REFRESH SERVERS
+// ===================================================
+setInterval(() => {
+  if (document.getElementById('serversScreen').classList.contains('active')) {
+    loadServers();
+  }
+}, 10000);
+</script>
+</body>
+</html>
